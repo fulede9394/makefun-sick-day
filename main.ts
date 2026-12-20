@@ -1,37 +1,52 @@
-// Calling in sick, but make it a workplace drama at home.
-// The excuse is assembled from parts so the wording stays deliberate.
+// Sick-day excuse generator.
+//
+// One line, delivered with a straight face. The joke is assembled from
+// three beats — the refusal, the evidence, the verdict — so the wording
+// can be tuned beat by beat without touching the plumbing below.
 
-import { mkdirSync as makeDir, writeFileSync as putFile } from "node:fs";
-import { join } from "node:path";
+import * as fs from "node:fs";
+import * as path from "node:path";
 
-const opener = "I can't come in today:";
-const culprit = "my cat gave me my performance review at 3 a.m.,";
-const verdict = "rated me 'unreliable,'";
-const sentence = "and put me on a PIP of opening cans until morale improves.";
+const CAP = 160;
 
-function stitch(parts: string[]): string {
-  return parts.join(" ");
+const beats: string[] = [
+  "Can't come in today:",
+  "I checked my temperature with the meat thermometer",
+  "and I'm a perfect medium-rare,",
+  "and the instructions say to let me rest before serving.",
+];
+
+function assemble(parts: string[]): string {
+  return parts.join(" ").replace(/\s+/g, " ").trim();
 }
 
-function guardLength(text: string, cap: number): string {
-  if (text.length > cap) {
-    throw new Error(`excuse runs ${text.length} chars, cap is ${cap}`);
+function checkLength(text: string): void {
+  if (text.length === 0) {
+    throw new Error("excuse came out empty");
   }
-  return text;
-}
-
-const excuse = guardLength(stitch([opener, culprit, verdict, sentence]), 160);
-
-function dropOff(body: string): void {
-  try {
-    makeDir("/output", { recursive: true });
-    putFile("/output/entry.txt", body + "\n", "utf8");
-  } catch {
-    const local = join(process.cwd(), "output");
-    makeDir(local, { recursive: true });
-    putFile(join(local, "entry.txt"), body + "\n", "utf8");
+  if (text.length > CAP) {
+    throw new Error(`excuse is ${text.length} chars, cap is ${CAP}`);
   }
 }
 
-dropOff(excuse);
-console.log(`${excuse.length} chars`);
+function deliver(text: string): string {
+  const candidates = ["/output", path.join(process.cwd(), "output")];
+  let lastError: unknown = null;
+  for (const dir of candidates) {
+    try {
+      fs.mkdirSync(dir, { recursive: true });
+      const target = path.join(dir, "entry.txt");
+      fs.writeFileSync(target, text + "\n", "utf8");
+      return target;
+    } catch (err) {
+      lastError = err;
+    }
+  }
+  throw lastError instanceof Error ? lastError : new Error("no writable output dir");
+}
+
+const excuse = assemble(beats);
+checkLength(excuse);
+const writtenTo = deliver(excuse);
+console.log(`${excuse.length} chars -> ${writtenTo}`);
+console.log(excuse);
